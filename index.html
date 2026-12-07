@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e9edf5;
+    --panel: #f8f9fc;
+    --ink: #151a2e;
+    --muted: #5d6580;
+    --line: #cdd4e4;
+    --accent: #2c46f0;
+    --accent-ink: #ffffff;
+    --tick: #b9c2da;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1424; --panel: #171d33; --ink: #e8ecfa; --muted: #98a2c4;
+      --line: #2a3354; --accent: #7e90ff; --accent-ink: #0f1424; --tick: #2f3960;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1424; --panel: #171d33; --ink: #e8ecfa; --muted: #98a2c4;
+    --line: #2a3354; --accent: #7e90ff; --accent-ink: #0f1424; --tick: #2f3960;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+    min-height: 100vh; line-height: 1.5;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 28px 20px 48px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+  h1 { font-size: 1.25rem; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+  .ghost { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; color: var(--muted); }
+  .ghost:hover { color: var(--ink); border-color: var(--ink); }
+  main { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
+  .modes { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 999px; width: fit-content; margin: 0 auto 20px; }
+  .modes button { border: 0; background: none; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); font-weight: 600; }
+  .modes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .dial { position: relative; width: min(100%, 340px); aspect-ratio: 1; margin: 0 auto; }
+  .dial svg { width: 100%; height: 100%; }
+  .tick { stroke: var(--tick); stroke-width: 3; stroke-linecap: round; transition: stroke .25s; }
+  .tick.on { stroke: var(--accent); }
+  .readout { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .time { font-size: clamp(3.2rem, 14vw, 4.6rem); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .now { color: var(--muted); margin-top: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .controls { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+  .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 12px 34px; font-weight: 800; cursor: pointer; min-width: 120px; }
+  .primary:active { transform: translateY(1px); }
+  .count { text-align: center; color: var(--muted); margin: 16px 0 0; font-size: .95rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 14px; }
+  .add { display: flex; gap: 8px; margin-bottom: 14px; }
+  .add input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .add button { border: 0; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 0 16px; cursor: pointer; font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-top: 1px solid var(--line); }
+  li.focus-task { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 10px; border-top-color: transparent; }
+  li .label { flex: 1; text-align: left; background: none; border: 0; cursor: pointer; padding: 2px 0; overflow-wrap: anywhere; }
+  li.done .label { text-decoration: line-through; color: var(--muted); }
+  li input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  li .x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1.2rem; line-height: 1; padding: 4px 8px; }
+  li .x:hover { color: var(--ink); }
+  .empty { color: var(--muted); margin: 6px 0 0; }
+  .hint { color: var(--muted); font-size: .85rem; margin: 14px 0 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Focus Desk</h1>
+    <button class="ghost" id="theme" type="button">Toggle theme</button>
+  </header>
+  <main>
+    <section class="panel" aria-label="Timer">
+      <div class="modes" role="group" aria-label="Timer mode">
+        <button type="button" data-mode="focus" data-min="25" aria-pressed="true">Focus</button>
+        <button type="button" data-mode="short" data-min="5" aria-pressed="false">Short break</button>
+        <button type="button" data-mode="long" data-min="15" aria-pressed="false">Long break</button>
+      </div>
+      <div class="dial">
+        <svg viewBox="0 0 200 200" aria-hidden="true" id="ticks"></svg>
+        <div class="readout">
+          <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+          <div class="now" id="now">Pick a task to work on</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="start" type="button">Start</button>
+        <button class="ghost" id="reset" type="button">Reset</button>
+      </div>
+      <p class="count" id="count">0 focus sessions finished today</p>
+    </section>
+
+    <section class="panel" aria-label="Tasks">
+      <h2>Tasks</h2>
+      <form class="add" id="form">
+        <input id="input" type="text" placeholder="What are you working on?" aria-label="New task" maxlength="120" autocomplete="off">
+        <button type="submit">Add task</button>
+      </form>
+      <ul id="list"></ul>
+      <p class="empty" id="empty">No tasks yet. Add one above.</p>
+      <p class="hint">Select a task to show it on the timer. Press Space to start or pause.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var TICKS = 60, R_IN = 80, R_OUT = 94;
+  var svg = document.getElementById('ticks');
+  var timeEl = document.getElementById('time');
+  var nowEl = document.getElementById('now');
+  var startBtn = document.getElementById('start');
+  var countEl = document.getElementById('count');
+  var listEl = document.getElementById('list');
+  var emptyEl = document.getElementById('empty');
+  var modeBtns = document.querySelectorAll('.modes button');
+
+  // Safe storage helpers
+  function load(key, fallback) {
+    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  }
+  function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
+  var today = new Date().toDateString();
+  var stats = load('fd-stats', { day: today, n: 0 });
+  if (stats.day !== today) stats = { day: today, n: 0 };
+  var tasks = load('fd-tasks', []);
+  var activeId = load('fd-active', null);
+
+  // Build tick ring
+  var tickEls = [];
+  for (var i = 0; i < TICKS; i++) {
+    var a = (i / TICKS) * 2 * Math.PI - Math.PI / 2;
+    var l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', 100 + R_IN * Math.cos(a)); l.setAttribute('y1', 100 + R_IN * Math.sin(a));
+    l.setAttribute('x2', 100 + R_OUT * Math.cos(a)); l.setAttribute('y2', 100 + R_OUT * Math.sin(a));
+    l.setAttribute('class', 'tick on');
+    svg.appendChild(l); tickEls.push(l);
+  }
+
+  var total = 25 * 60, left = total, timer = null, mode = 'focus', endAt = 0;
+
+  function fmt(s) {
+    var m = Math.floor(s / 60), r = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function render() {
+    timeEl.textContent = fmt(left);
+    var lit = Math.ceil((left / total) * TICKS);
+    for (var i = 0; i < TICKS; i++) tickEls[i].setAttribute('class', 'tick' + (i < lit ? ' on' : ''));
+    document.title = (timer ? fmt(left) + ' · ' : '') + 'Focus Desk';
+    startBtn.textContent = timer ? 'Pause' : (left < total && left > 0 ? 'Resume' : 'Start');
+    countEl.textContent = stats.n + (stats.n === 1 ? ' focus session' : ' focus sessions') + ' finished today';
+    var t = tasks.filter(function (x) { return x.id === activeId; })[0];
+    nowEl.textContent = mode !== 'focus' ? 'Take a break' : (t ? t.text : 'Pick a task to work on');
+  }
+  function beep() {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext, c = new C();
+      [660, 880].forEach(function (f, i) {
+        var o = c.createOscillator(), g = c.createGain();
+        o.frequency.value = f; o.connect(g); g.connect(c.destination);
+        var t0 = c.currentTime + i * 0.25;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.2, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+        o.start(t0); o.stop(t0 + 0.25);
+      });
+    } catch (e) {}
+  }
+  function stop() { clearInterval(timer); timer = null; }
+  function finish() {
+    stop(); left = 0; beep();
+    if (mode === 'focus') { stats.n++; save('fd-stats', stats); }
+    render();
+  }
+  function tick() {
+    left = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+    if (left === 0) finish(); else render();
+  }
+  function toggle() {
+    if (timer) { stop(); render(); return; }
+    if (left === 0) left = total;
+    endAt = Date.now() + left * 1000;
+    timer = setInterval(tick, 250);
+    render();
+  }
+  function setMode(btn) {
+    stop(); mode = btn.dataset.mode;
+    total = left = parseInt(btn.dataset.min, 10) * 60;
+    modeBtns.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    render();
+  }
+
+  startBtn.addEventListener('click', toggle);
+  document.getElementById('reset').addEventListener('click', function () { stop(); left = total; render(); });
+  modeBtns.forEach(function (b) { b.addEventListener('click', function () { setMode(b); }); });
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' && !/INPUT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); toggle(); }
+  });
+
+  // Tasks
+  function renderTasks() {
+    listEl.innerHTML = '';
+    emptyEl.style.display = tasks.length ? 'none' : 'block';
+    tasks.forEach(function (t) {
+      var li = document.createElement('li');
+      li.className = (t.done ? 'done ' : '') + (t.id === activeId ? 'focus-task' : '');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = t.done; cb.setAttribute('aria-label', 'Mark done: ' + t.text);
+      cb.addEventListener('change', function () { t.done = cb.checked; persist(); });
+      var lab = document.createElement('button');
+      lab.type = 'button'; lab.className = 'label'; lab.textContent = t.text;
+      lab.addEventListener('click', function () { activeId = t.id; persist(); });
+      var x = document.createElement('button');
+      x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Delete task: ' + t.text);
+      x.addEventListener('click', function () {
+        tasks = tasks.filter(function (k) { return k.id !== t.id; });
+        if (activeId === t.id) activeId = null;
+        persist();
+      });
+      li.appendChild(cb); li.appendChild(lab); li.appendChild(x);
+      listEl.appendChild(li);
+    });
+  }
+  function persist() { save('fd-tasks', tasks); save('fd-active', activeId); renderTasks(); render(); }
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inp = document.getElementById('input'), v = inp.value.trim();
+    if (!v) return;
+    var t = { id: Date.now(), text: v, done: false };
+    tasks.push(t); if (activeId === null) activeId = t.id;
+    inp.value = ''; persist();
+  });
+
+  // Theme
+  var root = document.documentElement;
+  var saved = load('fd-theme', null);
+  if (saved) root.setAttribute('data-theme', saved);
+  document.getElementById('theme').addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next); save('fd-theme', next);
+  });
+
+  renderTasks(); render();
+})();
+</script>
+</body>
+</html>
